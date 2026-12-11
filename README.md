@@ -5,8 +5,8 @@ Domains, IP addresses, pool names and node selectors are examples. Read
 [the private overlay guide](docs/private-overlays.md) before deploying anything.
 The examples retain the original sync policies and schedules; customize them before registration.
 
-A two-node k3s homelab managed through Argo CD, with persistent application
-storage on TrueNAS. It runs household media, photo, file-sync and supporting
+A k3s homelab on three Proxmox hosts, managed through Argo CD, with persistent
+application storage on TrueNAS. It runs household media, photo, file-sync and supporting
 services, and is a learning project in Kubernetes, GitOps and operating stateful
 applications.
 
@@ -17,50 +17,48 @@ validation and operation remains with the maintainer.
 
 ## Current architecture
 
-The manifests describe the architecture below. The owner reports the migrated
-applications working as of November 6, 2026; recovery testing is tracked separately.
+Since December 10, 2026 the reference deployment runs on three standalone
+Proxmox hosts, each a failure domain: three k3s control planes with embedded etcd
+(one per host), Traefik one replica per host behind a MetalLB L2 VIP, two GPU
+worker VMs (one GPU for streaming, one for batch transcoding) and general workers,
+with all application state on TrueNAS NFS. Full description, diagrams and limits:
+[docs/architecture.md](docs/architecture.md). Documentation index:
+[docs/README.md](docs/README.md).
 
 | Component | Role |
 |---|---|
-| Control-plane node | Physical Debian control plane and general application host; Traefik ingress |
-| GPU worker node | Debian GPU worker for Emby and the Tdarr worker |
-| TrueNAS | NFS application state, personal files and shared media; Scrutiny stays on the NAS |
-| Argo CD | Reconciles registered Git paths; sync policy varies by Application |
-| Traefik + cert-manager | Public routing and certificate management |
+| Three Proxmox hosts | VMs created with Terraform; one zone label per host |
+| k3s control planes (×3) | Embedded etcd quorum survives one host loss; Traefik ingress |
+| GPU workers (×2) | Emby (streaming GPU, other GPU as fallback); Tdarr worker (batch GPU) |
+| General workers | Application workloads |
+| TrueNAS | NFS application state, personal files, shared media, backups |
+| Argo CD | Reconciles private overlays that pin these bases by commit |
+| Traefik + MetalLB + cert-manager | Public routing on one VIP, certificates |
 
-The diagram separates deployment control from application traffic. Dashed arrows
-show configuration dependencies and deployment control; solid arrows show requests
-and storage access. The public-base/private-overlay split is the intended GitOps
-structure; switching the live Argo sources to these overlays is still pending.
 ```mermaid
 flowchart LR
     Public[Public repository - reusable application bases] -. pinned revision .-> Git[Private repository - environment overlays]
     Git -. rendered manifests .-> Argo[Argo CD]
-    Internet --> Router[Router forwarding]
-    subgraph Cluster[k3s cluster]
-        Traefik[Traefik ingress]
+    Internet --> Router[Router forwarding] --> VIP((MetalLB VIP))
+    subgraph Cluster[k3s cluster on three Proxmox hosts]
+        Traefik[Traefik, one per host]
         Apps[General applications]
-        GPU[Emby and Tdarr on GPU worker]
+        GPU[Emby and Tdarr on GPU workers]
     end
     Argo -.-> Traefik
     Argo -.-> Apps
     Argo -.-> GPU
-    Router --> Traefik
+    VIP --> Traefik
     Traefik --> Apps
     Traefik --> GPU
     Apps --> NAS[TrueNAS NFS storage]
     GPU --> NAS
 ```
 
-
-This is not a highly available cluster. There is one control plane, ingress is
-pinned to its host, and persistent workloads depend on the NAS. Two nodes do not
-provide automatic control-plane or public-ingress failover.
-
-Higher availability is a planned next phase: redundant control-plane capacity,
-service failover and an ingress path that survives a node failure. The design
-must also account for shared storage and prevent competing database writers;
-these protections are not implemented yet.
+The control plane and ingress survive the loss of any one host. Applications are
+mostly single-replica with NFS state, so a host loss still interrupts what ran
+there, and the NAS remains a single point of failure. Failover drills and restore
+tests are still open.
 
 ## Repository map
 
@@ -214,14 +212,9 @@ Remaining work:
 
 Planned additions:
 
-- Higher availability, tested failover and redundant ingress.
-- Terraform for repeatable infrastructure provisioning; provider scope is still to be chosen.
-- Grafana dashboards with a metrics collection and alerting stack.
+- Tested failover (host-loss and restore drills); redundant ingress and a
+  three-host control plane are in place since December 2026.
 - Move Immich assets and Tdarr temporary storage out of legacy configs directories.
-- Move Emby temporary transcode storage onto a dedicated scratch disk.
-- Add a GPU worker node for flexible Emby placement and additional Tdarr workers.
-  Shared paths, GPU compatibility and scratch capacity must be validated on each
-  eligible node; another worker alone does not provide automatic failover.
 
 These are roadmap items, not current capabilities. External Secret management
 is another option to evaluate. Privileged GPU access and broad storage permissions remain lab

@@ -1,5 +1,7 @@
 # What the first K3s alerts found
 
+> Context: written 2026-11-09, when the cluster had two physical nodes. The current layout is in [architecture](../architecture.md).
+
 On November 9, 2026, I deployed kube-prometheus-stack with Argo CD to a
 two-node K3s homelab. Prometheus collects metrics and evaluates rules.
 Grafana provides dashboards, and Alertmanager delivers notifications to
