@@ -114,5 +114,5 @@ Current manifests, bootstrap/prerequisite tooling, reusable backup capabilities
 and operational documentation remain. Completed cold-copy scripts, one-off arr
 preflight Job and edge handoff tooling were removed from the working tree.
 Git history preserves their implementation. Historical proxy experiments remain
-in the [earlier rollout record](../traefik-edge-rollout.md) and incident notes;
+in the [earlier rollout record](../archive/2026-11-traefik-edge-rollout.md) and incident notes;
 those are evidence, not instructions for the current architecture.

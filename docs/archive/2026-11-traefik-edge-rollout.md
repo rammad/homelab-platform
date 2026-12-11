@@ -1,4 +1,7 @@
-> Historical rollout record. The 2026-11-05 [edge consolidation](case-studies/truenas-to-k3s.md)
+> **HISTORICAL — superseded by [architecture: ingress](../architecture.md) on 2026-12-10.** Moved from `docs/traefik-edge-rollout.md`.
+> Kept as a dated record; it describes the system as it was then. Do not follow it as current guidance.
+
+> Historical rollout record. The 2026-11-05 [edge consolidation](../case-studies/truenas-to-k3s.md)
 > supersedes the separate edge application ownership described below.
 
 # Traefik edge rollout through Argo CD
